@@ -1,0 +1,6 @@
+node_modules/
+threadline.db
+threadline.db-shm
+threadline.db-wal
+.vercel
+.DS_Store

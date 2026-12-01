@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Threadline — Some strangers were always meant to meet.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --crimson: #e11d48;
+      --crimson-bright: #ff2e55;
+      --deep-red: #8f0a21;
+      --rose: #fde8ec;
+      --midnight: #0b0d17;
+      --indigo-dark: #15192e;
+      --twilight-purple: #2d264b;
+      --cloud-mist: #a69ec4;
+      --glass-bg: rgba(23, 27, 48, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f8f7fc;
+      --text-muted: #b4b0c8;
+      --radius: 22px;
+      --shadow-glow: 0 20px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #242142 0%, #101324 52%, #090b14 100%);
+      color: var(--text-main);
+      line-height: 1.55;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .serif {
+      font-family: 'Fraunces', Georgia, serif;
+      margin: 0;
+      font-weight: 600;
+    }
+
+    button, input { font-family: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--crimson-bright);
+      outline-offset: 3px;
+    }
+
+    /* Ambient Starlight Canvas */
+    #cosmosCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glass Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 32px;
+      background: rgba(11, 13, 23, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      background: none;
+      border: none;
+      color: #fff;
+      font-family: 'Fraunces', serif;
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .nav-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 22px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font-weight: 600;
+      font-size: 0.92rem;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #e11d48 0%, #9f1239 100%);
+      color: #fff;
+      box-shadow: 0 8px 26px rgba(225, 29, 72, 0.38);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(255, 46, 85, 0.52);
+    }
+
+    .btn-pill-outline {
+      background: rgba(255, 255, 255, 0.06);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.28);
+      backdrop-filter: blur(8px);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      font-size: 0.8rem;
+      padding: 13px 26px;
+    }
+
+    .btn-pill-outline:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.55);
+      transform: translateY(-2px);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    .btn-ghost:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn-secondary {
+      background: rgba(225, 29, 72, 0.18);
+      color: #fda4af;
+      border-color: rgba(225, 29, 72, 0.35);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(225, 29, 72, 0.3);
+      color: #fff;
+    }
+
+    /* Views */
+    .view {
+      display: none;
+      position: relative;
+      z-index: 2;
+    }
+    .view.active { display: block; }
+
+    /* Dreamscape Hero */
+    .hero-frame {
+      max-width: 1220px;
+      margin: 22px auto 0;
+      padding: 0 20px;
+    }
+
+    .hero-stage {
+      position: relative;
+      border-radius: 28px;
+      overflow: hidden;
+      min-height: 640px;
+      background: linear-gradient(175deg, #161b29 0%, #242a40 38%, #59557a 72%, #b8b2d4 100%);
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      align-items: center;
+      padding: 56px 56px 96px;
+    }
+
+    /* Soft atmospheric clouds */
+    .cloud-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .cloud-puff {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(42px);
+      opacity: 0.55;
+      animation: driftCloud 18s ease-in-out infinite alternate;
+    }
+
+    .cloud-1 {
+      width: 480px; height: 220px;
+      background: radial-gradient(circle, rgba(236, 232, 250, 0.85), rgba(169, 160, 207, 0.1));
+      bottom: -40px; left: -60px;
+    }
+
+    .cloud-2 {
+      width: 560px; height: 260px;
+      background: radial-gradient(circle, rgba(244, 240, 255, 0.9), rgba(145, 136, 190, 0.15));
+      bottom: -60px; right: -40px;
+      animation-delay: -6s;
+    }
+
+    .cloud-3 {
+      width: 340px; height: 150px;
+      background: radial-gradient(circle, rgba(203, 196, 232, 0.45), transparent 70%);
+      top: 12%; right: 8%;
+      animation-delay: -11s;
+    }
+
+    @keyframes driftCloud {
+      0% { transform: translateX(-14px) translateY(0px); }
+      100% { transform: translateX(18px) translateY(-10px); }
+    }
+
+    .hero-copy {
+      position: relative;
+      z-index: 4;
+    }
+
+    .eyebrow-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #fda4af;
+      margin-bottom: 18px;
+      font-weight: 600;
+    }
+
+    .hero-title {
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: clamp(3rem, 5.8vw, 5.1rem);
+      line-height: 0.97;
+      letter-spacing: -0.025em;
+      font-weight: 400;
+      color: #ffffff;
+      text-transform: uppercase;
+      margin-bottom: 22px;
+      text-shadow: 0 10px 30px rgba(10, 12, 24, 0.35);
+    }
+
+    .hero-sub {
+      font-size: 0.95rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(248, 247, 252, 0.86);
+      max-width: 400px;
+      margin: 0 0 32px;
+      line-height: 1.65;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+    }
+
+    /* Two Floating Friends Visual */
+    .floating-scene {
+      position: relative;
+      height: 440px;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .thread-connector {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+      overflow: visible;
+    }
+
+    .thread-glow-path {
+      fill: none;
+      stroke: #ff2e55;
+      stroke-width: 3;
+      stroke-linecap: round;
+      filter: drop-shadow(0 0 10px rgba(255, 46, 85, 0.95));
+      stroke-dasharray: 420;
+      stroke-dashoffset: 0;
+      animation: pulseThread 4s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulseThread {
+      0% { stroke-opacity: 0.72; stroke-width: 2.5; }
+      100% { stroke-opacity: 1; stroke-width: 3.6; }
+    }
+
+    .friend-float {
+      position: absolute;
+      width: 215px;
+      border-radius: 24px;
+      padding: 8px;
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 24px 50px rgba(13, 15, 30, 0.45);
+      transition: transform 0.4s ease;
+    }
+
+    .friend-float img {
+      width: 100%;
+      height: 255px;
+      object-fit: cover;
+      border-radius: 18px;
+      display: block;
+    }
+
+    .friend-caption {
+      padding: 8px 10px 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      color: #fff;
+      font-weight: 500;
+    }
+
+    .friend-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ff2e55;
+      box-shadow: 0 0 10px #ff2e55;
+    }
+
+    .friend-one {
+      top: 16px;
+      left: 14px;
+      animation: floatOne 6.8s ease-in-out infinite;
+    }
+
+    .friend-two {
+      bottom: 12px;
+      right: 12px;
+      animation: floatTwo 7.6s ease-in-out infinite;
+    }
+
+    @keyframes floatOne {
+      0%, 100% { transform: translateY(0px) rotate(-3deg); }
+      50% { transform: translateY(-18px) rotate(-1deg); }
+    }
+
+    @keyframes floatTwo {
+      0%, 100% { transform: translateY(0px) rotate(3.5deg); }
+      50% { transform: translateY(-22px) rotate(1.5deg); }
+    }
+
+    /* Container & Frosted Cards */
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+    }
+
+    .glass-card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      padding: 32px;
+      box-shadow: var(--shadow-glow);
+      margin-bottom: 24px;
+    }
+
+    .journey-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 24px;
+    }
+
+    .step-glass {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 18px;
+      padding: 22px;
+    }
+
+    .step-num {
+      font-family: 'Fraunces', serif;
+      font-size: 1.5rem;
+      color: #fda4af;
+      margin-bottom: 8px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: rgba(225, 29, 72, 0.22);
+      color: #fda4af;
+      border: 1px solid rgba(225, 29, 72, 0.4);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.82rem;
+      margin-bottom: 14px;
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      position: relative;
+    }
+
+    .field.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+
+    input[type="text"],
+    input[type="date"] {
+      padding: 12px 15px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 0.96rem;
+      background: rgba(11, 13, 23, 0.72);
+      color: #fff;
+      color-scheme: dark;
+    }
+
+    input[type="text"]::placeholder { color: rgba(180, 176, 200, 0.5); }
+
+    input[type="text"]:focus,
+    input[type="date"]:focus {
+      border-color: var(--crimson-bright);
+    }
+
+    .suggestions {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #181c33;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.6);
+      max-height: 230px;
+      overflow-y: auto;
+      z-index: 40;
+      margin-top: 6px;
+    }
+
+    .suggestion-item {
+      padding: 11px 15px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: #f1effa;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .suggestion-item:hover { background: rgba(225, 29, 72, 0.28); }
+
+    .place-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .place-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 15px 18px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .place-meta {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .error-box {
+      background: rgba(225, 29, 72, 0.18);
+      color: #fecdd3;
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      padding: 12px 16px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      font-weight: 500;
+      display: none;
+    }
+
+    .error-box.show { display: block; }
+
+    .invite-box {
+      background: linear-gradient(135deg, rgba(225, 29, 72, 0.2), rgba(143, 10, 33, 0.25));
+      border: 1px solid rgba(253, 164, 175, 0.35);
+      border-radius: 18px;
+      padding: 24px;
+      text-align: center;
+      margin-top: 24px;
+    }
+
+    .code-pill {
+      font-family: 'Fraunces', serif;
+      font-size: 2.3rem;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: #fff;
+      margin: 8px 0;
+      text-shadow: 0 0 20px rgba(255, 46, 85, 0.6);
+    }
+
+    /* Results */
+    .results-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      background: linear-gradient(135deg, rgba(225, 29, 72, 0.88), rgba(110, 12, 34, 0.92));
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 28px 32px;
+      margin-bottom: 24px;
+      box-shadow: 0 20px 50px rgba(225, 29, 72, 0.25);
+    }
+
+    .fate-score-num {
+      font-family: 'Fraunces', serif;
+      font-size: 4.2rem;
+      line-height: 1;
+      font-weight: 700;
+    }
+
+    .mobile-tabs {
+      display: none;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .mobile-tabs button {
+      flex: 1;
+      padding: 11px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mobile-tabs button.active {
+      background: var(--crimson);
+      border-color: var(--crimson);
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    #map {
+      height: 470px;
+      width: 100%;
+      border-radius: var(--radius);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow-glow);
+      z-index: 1;
+    }
+
+    .timeline {
+      position: relative;
+      padding-left: 26px;
+    }
+
+    .timeline::before {
+      content: '';
+      position: absolute;
+      left: 7px;
+      top: 6px;
+      bottom: 6px;
+      width: 3px;
+      background: linear-gradient(to bottom, #ff2e55, #8f0a21);
+      border-radius: 99px;
+      box-shadow: 0 0 12px rgba(255, 46, 85, 0.7);
+    }
+
+    .timeline-item {
+      position: relative;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+
+    .timeline-item::before {
+      content: '';
+      position: absolute;
+      left: -25px;
+      top: 22px;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #ff2e55;
+      box-shadow: 0 0 12px #ff2e55;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 8, 16, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: #16192e;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: var(--radius);
+      padding: 26px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      color: #fff;
+    }
+
+    #shareCanvas {
+      width: 100%;
+      border-radius: 14px;
+      margin: 16px 0;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    @media (max-width: 900px) {
+      .hero-stage {
+        grid-template-columns: 1fr;
+        padding: 40px 26px 56px;
+        text-align: center;
+      }
+      .hero-sub { margin: 0 auto 28px; }
+      .hero-cta-row { justify-content: center; }
+      .floating-scene { height: 370px; margin-top: 24px; }
+      .friend-float { width: 170px; }
+      .friend-float img { height: 200px; }
+      .journey-grid, .form-grid, .results-grid { grid-template-columns: 1fr; }
+      .mobile-tabs { display: flex; }
+      .mobile-hidden { display: none !important; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="cosmosCanvas" aria-hidden="true"></canvas>
+
+  <header class="topbar">
+    <button class="brand" id="navHome" aria-label="Threadline Home">
+      <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <path d="M4 22C10 22 10 10 16 10C22 10 22 22 28 12" stroke="#ff2e55" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="4" cy="22" r="2.8" fill="#ff2e55"/>
+        <circle cx="28" cy="12" r="2.8" fill="#fda4af"/>
+      </svg>
+      Threadline
+    </button>
+    <nav class="nav-actions">
+      <button class="btn btn-ghost" id="navTimeline">My Timeline</button>
+      <button class="btn btn-secondary" id="navCompare">Compare</button>
+    </nav>
+  </header>
+
+  <!-- LANDING VIEW -->
+  <section id="view-landing" class="view active">
+    <div class="hero-frame">
+      <div class="hero-stage">
+        <div class="cloud-layer" aria-hidden="true">
+          <div class="cloud-puff cloud-1"></div>
+          <div class="cloud-puff cloud-2"></div>
+          <div class="cloud-puff cloud-3"></div>
+        </div>
+
+        <div class="hero-copy">
+          <div class="eyebrow-tag">
+            <span>✦</span> Red String Theory
+          </div>
+          <h1 class="hero-title">A Cosmic<br/>Thread<br/>Journey</h1>
+          <p class="hero-sub">
+            Some strangers were always meant to meet. Trace where your timelines drifted within 50 km and 90 days before you knew each other.
+          </p>
+          <div class="hero-cta-row">
+            <button class="btn btn-pill-outline" id="startBtn">✦ Start my timeline</button>
+            <button class="btn btn-ghost" id="landingCompareBtn">Compare codes</button>
+          </div>
+        </div>
+
+        <!-- Two Floating Friends Connected by Red Thread -->
+        <div class="floating-scene" aria-label="Two friends floating in the clouds connected by a red thread">
+          <svg class="thread-connector" viewBox="0 0 440 440" preserveAspectRatio="none" aria-hidden="true">
+            <path class="thread-glow-path" d="M 135 165 C 180 265, 250 185, 315 285" />
+          </svg>
+
+          <figure class="friend-float friend-one" style="margin:0;">
+            <img src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=600&q=80" alt="Friends laughing together outdoors" />
+            <figcaption class="friend-caption">
+              <span>Tokyo · 2019</span>
+              <span class="friend-dot"></span>
+            </figcaption>
+          </figure>
+
+          <figure class="friend-float friend-two" style="margin:0;">
+            <img src="https://images.unsplash.com/photo-1517486808906-6ca8b3f04846?auto=format&fit=crop&w=600&q=80" alt="Two friends hanging out together at sunset" />
+            <figcaption class="friend-caption">
+              <span>400 m apart</span>
+              <span class="friend-dot"></span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </div>
+
+    <div class="container">
+      <div class="glass-card">
+        <span class="badge">How the Thread Works</span>
+        <h2 style="font-size:1.85rem; margin-bottom:8px;">Two orbits. One invisible string.</h2>
+        <p style="color:var(--text-muted); max-width:620px; margin:0;">
+          Every city you studied in, cafe you haunted, or weekend trip you took leaves a coordinate in time. Compare timelines to reveal your near-misses.
+        </p>
+        <div class="journey-grid">
+          <div class="step-glass">
+            <div class="step-num">01</div>
+            <h3 style="font-size:1.1rem; margin-bottom:6px;">Pin your places</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Search any city, campus, or landmark and add the dates you were there.</p>
+          </div>
+          <div class="step-glass">
+            <div class="step-num">02</div>
+            <h3 style="font-size:1.1rem; margin-bottom:6px;">Share your code</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">Get a 6-character code or direct invite link — no account or login needed.</p>
+          </div>
+          <div class="step-glass">
+            <div class="step-num">03</div>
+            <h3 style="font-size:1.1rem; margin-bottom:6px;">Watch the thread draw</h3>
+            <p style="color:var(--text-muted); font-size:0.9rem; margin:0;">See your Fate Score, animated red-thread map, and shareable memory card.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TIMELINE BUILDER VIEW -->
+  <section id="view-timeline" class="view">
+    <div class="container">
+      <div class="glass-card">
+        <div id="inviteBanner" class="badge" style="display:none;"></div>
+        <h2 id="timelineHeading" style="font-size:1.9rem; margin-bottom:6px;">Build your timeline</h2>
+        <p style="color:var(--text-muted); margin-top:0; margin-bottom:22px;">Add places you have lived, studied, or visited.</p>
+
+        <div id="timelineError" class="error-box" role="alert"></div>
+
+        <div class="field" style="margin-bottom:22px;">
+          <label for="userName">Your name</label>
+          <input type="text" id="userName" placeholder="e.g. Aarav" />
+        </div>
+
+        <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:20px;">
+          <h3 style="font-size:1.05rem; margin-bottom:14px; color:#fda4af;" id="placeFormTitle">Add a place</h3>
+          <div class="form-grid">
+            <div class="field full">
+              <label for="placeSearch">City, college, or landmark</label>
+              <input type="text" id="placeSearch" placeholder="Search e.g. IIT Bombay, Bengaluru, Kyoto..." autocomplete="off" />
+              <div id="suggestions" class="suggestions" style="display:none;"></div>
+            </div>
+            <div class="field">
+              <label for="startDate">From date</label>
+              <input type="date" id="startDate" />
+            </div>
+            <div class="field">
+              <label for="endDate">To date</label>
+              <input type="date" id="endDate" />
+            </div>
+          </div>
+          <div style="margin-top:16px; display:flex; gap:10px;">
+            <button class="btn btn-secondary" id="addPlaceBtn" type="button">+ Add place</button>
+            <button class="btn btn-ghost" id="cancelEditBtn" type="button" style="display:none;">Cancel edit</button>
+          </div>
+        </div>
+
+        <div id="placesList" class="place-list"></div>
+
+        <div style="margin-top:26px; display:flex; gap:12px; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="saveProfileBtn" type="button">Save & get invite link</button>
+          <button class="btn btn-primary" id="findCrossingsBtn" type="button" style="display:none;">Find where we crossed</button>
+        </div>
+
+        <div id="savedInviteBox" class="invite-box" style="display:none;">
+          <div style="font-weight:600; color:#fda4af;">Your timeline is saved! Share this code or link:</div>
+          <div id="savedCode" class="code-pill"></div>
+          <div id="savedLinkText" style="font-size:0.9rem; color:var(--text-muted); word-break:break-all; margin-bottom:14px;"></div>
+          <button class="btn btn-primary" id="copyLinkBtn" type="button">Copy link</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPARE VIEW -->
+  <section id="view-compare" class="view">
+    <div class="container">
+      <div class="glass-card">
+        <h2 style="font-size:1.9rem; margin-bottom:6px;">Compare two timelines</h2>
+        <p style="color:var(--text-muted); margin-top:0; margin-bottom:22px;">Enter both 6-character codes to trace where your paths crossed.</p>
+        <div id="compareError" class="error-box" role="alert"></div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="codeA">Your code</label>
+            <input type="text" id="codeA" placeholder="e.g. F7LREY" maxlength="10" />
+          </div>
+          <div class="field">
+            <label for="codeB">Friend's code</label>
+            <input type="text" id="codeB" placeholder="e.g. ADY9HB" maxlength="10" />
+          </div>
+        </div>
+        <div style="margin-top:20px;">
+          <button class="btn btn-primary" id="runCompareBtn" type="button">Compare timelines</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS VIEW -->
+  <section id="view-results" class="view">
+    <div class="container">
+      <div class="results-header">
+        <div>
+          <div style="opacity:0.85; font-size:0.85rem; letter-spacing:0.1em; text-transform:uppercase; margin-bottom:4px;">Red Thread Result</div>
+          <h2 id="resultsNames" style="font-size:2rem;"></h2>
+          <div id="resultsSubtitle" style="opacity:0.92; margin-top:4px;"></div>
+        </div>
+        <div style="display:flex; align-items:center; gap:22px;">
+          <div style="text-align:right;">
+            <div style="font-size:0.8rem; letter-spacing:0.1em; text-transform:uppercase; opacity:0.85;">Fate Score</div>
+            <div id="fateScoreNum" class="fate-score-num">0</div>
+          </div>
+          <button class="btn btn-pill-outline" style="background:#fff; color:#8f0a21; border:none;" id="openShareBtn" type="button">Share</button>
+        </div>
+      </div>
+
+      <div id="emptyResults" class="glass-card" style="display:none; text-align:center; padding:48px 24px;">
+        <h3 style="font-size:1.5rem; margin-bottom:10px;">No crossings yet.</h3>
+        <p style="color:var(--text-muted); margin-bottom:22px;">No crossings yet. Add more places or a wider date range, then compare again.</p>
+        <button class="btn btn-primary" id="backToTimelineBtn" type="button">Add more places</button>
+      </div>
+
+      <div id="resultsContent">
+        <div class="mobile-tabs">
+          <button id="tabMap" class="active" type="button">Map View</button>
+          <button id="tabTimeline" type="button">Timeline View</button>
+        </div>
+        <div class="results-grid">
+          <div id="mapWrap"><div id="map"></div></div>
+          <div id="timelineWrap"><div id="crossingTimeline" class="timeline"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SHARE MODAL -->
+  <div id="shareModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Shareable Threadline Card">
+    <div class="modal">
+      <h3 style="font-size:1.4rem;">Your Threadline Card</h3>
+      <canvas id="shareCanvas" width="900" height="500"></canvas>
+      <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+        <button class="btn btn-primary" id="downloadCardBtn" type="button">Download PNG</button>
+        <button class="btn btn-secondary" id="copyCaptionBtn" type="button">Copy caption</button>
+        <button class="btn btn-ghost" id="closeShareBtn" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const state = {
+      places: [],
+      selectedLocation: null,
+      editingIndex: null,
+      inviteCode: null,
+      inviteProfile: null,
+      mySavedCode: null,
+      lastResult: null,
+      map: null,
+      mapLayers: [],
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    // --- Ambient Starlight & Crimson Spark Canvas ---
+    (function initCosmos() {
+      const canvas = $('cosmosCanvas');
+      const ctx = canvas.getContext('2d');
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let w, h, particles;
+
+      function resize() {
+        w = canvas.width = window.innerWidth;
+        h = canvas.height = window.innerHeight;
+        particles = Array.from({ length: 55 }, (_, i) => ({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: Math.random() * 1.8 + 0.5,
+          vx: (Math.random() - 0.5) * 0.18,
+          vy: (Math.random() - 0.5) * 0.18,
+          crimson: i % 7 === 0,
+          alpha: Math.random() * 0.55 + 0.2,
+        }));
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, w, h);
+        for (const p of particles) {
+          if (!reduced) {
+            p.x = (p.x + p.vx + w) % w;
+            p.y = (p.y + p.vy + h) % h;
+          }
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.crimson
+            ? `rgba(255, 46, 85, ${p.alpha + 0.2})`
+            : `rgba(232, 228, 255, ${p.alpha})`;
+          ctx.fill();
+        }
+        if (!reduced) requestAnimationFrame(render);
+      }
+
+      window.addEventListener('resize', resize);
+      resize();
+      render();
+    })();
+
+    function showView(name) {
+      document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+      $(`view-${name}`).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function showError(boxId, msg) {
+      const el = $(boxId);
+      if (!msg) {
+        el.textContent = '';
+        el.classList.remove('show');
+      } else {
+        el.textContent = msg;
+        el.classList.add('show');
+      }
+    }
+
+    function formatDistance(km) {
+      if (km < 0.05) return 'Exact same spot';
+      if (km < 1) return `${Math.round(km * 1000)} m apart`;
+      return `${km.toFixed(1)} km apart`;
+    }
+
+    function formatShortDistance(km) {
+      if (km < 0.05) return 'at the exact same spot';
+      if (km < 1) return `${Math.round(km * 1000)} m apart`;
+      return `${km.toFixed(1)} km apart`;
+    }
+
+    // --- Nominatim Location Search ---
+    let searchTimer = null;
+    $('placeSearch').addEventListener('input', (e) => {
+      state.selectedLocation = null;
+      const q = e.target.value.trim();
+      clearTimeout(searchTimer);
+      if (q.length < 2) {
+        $('suggestions').style.display = 'none';
+        return;
+      }
+      searchTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`,
+            { headers: { 'Accept-Language': 'en' } }
+          );
+          const items = await res.json();
+          const box = $('suggestions');
+          box.innerHTML = '';
+          if (!items.length) {
+            box.style.display = 'none';
+            return;
+          }
+          items.forEach((item) => {
+            const div = document.createElement('div');
+            div.className = 'suggestion-item';
+            div.textContent = item.display_name;
+            div.addEventListener('click', () => {
+              const shortLabel = item.display_name.split(',').slice(0, 2).join(',').trim();
+              $('placeSearch').value = shortLabel;
+              state.selectedLocation = {
+                label: shortLabel,
+                lat: parseFloat(item.lat),
+                lon: parseFloat(item.lon),
+              };
+              box.style.display = 'none';
+            });
+            box.appendChild(div);
+          });
+          box.style.display = 'block';
+        } catch {
+          $('suggestions').style.display = 'none';
+        }
+      }, 320);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.field')) $('suggestions').style.display = 'none';
+    });
+
+    // --- Places CRUD ---
+    function renderPlaces() {
+      const list = $('placesList');
+      list.innerHTML = '';
+      state.places.forEach((p, idx) => {
+        const div = document.createElement('div');
+        div.className = 'place-item';
+        div.innerHTML = `
+          <div>
+            <strong>${p.label}</strong>
+            <div class="place-meta">${p.start_date} to ${p.end_date}</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-ghost" style="padding:6px 12px; font-size:0.84rem;" data-edit="${idx}">Edit</button>
+            <button class="btn btn-secondary" style="padding:6px 12px; font-size:0.84rem;" data-del="${idx}">Remove</button>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+
+      list.querySelectorAll('[data-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.edit);
+          const p = state.places[i];
+          state.editingIndex = i;
+          state.selectedLocation = { label: p.label, lat: p.lat, lon: p.lon };
+          $('placeSearch').value = p.label;
+          $('startDate').value = p.start_date;
+          $('endDate').value = p.end_date;
+          $('placeFormTitle').textContent = 'Edit place';
+          $('addPlaceBtn').textContent = 'Update place';
+          $('cancelEditBtn').style.display = 'inline-flex';
+        });
+      });
+
+      list.querySelectorAll('[data-del]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.places.splice(Number(btn.dataset.del), 1);
+          renderPlaces();
+        });
+      });
+    }
+
+    function resetPlaceForm() {
+      state.editingIndex = null;
+      state.selectedLocation = null;
+      $('placeSearch').value = '';
+      $('startDate').value = '';
+      $('endDate').value = '';
+      $('placeFormTitle').textContent = 'Add a place';
+      $('addPlaceBtn').textContent = '+ Add place';
+      $('cancelEditBtn').style.display = 'none';
+    }
+
+    function tryCommitPendingPlace() {
+      const start_date = $('startDate').value;
+      const end_date = $('endDate').value;
+      if (state.selectedLocation && start_date && end_date && end_date >= start_date) {
+        const entry = {
+          label: state.selectedLocation.label,
+          lat: state.selectedLocation.lat,
+          lon: state.selectedLocation.lon,
+          start_date,
+          end_date,
+        };
+        if (state.editingIndex !== null) {
+          state.places[state.editingIndex] = entry;
+        } else {
+          state.places.push(entry);
+        }
+        resetPlaceForm();
+        renderPlaces();
+      }
+    }
+
+    $('cancelEditBtn').addEventListener('click', resetPlaceForm);
+
+    $('addPlaceBtn').addEventListener('click', () => {
+      showError('timelineError', '');
+      const start_date = $('startDate').value;
+      const end_date = $('endDate').value;
+
+      if (!state.selectedLocation) {
+        return showError('timelineError', 'Please pick a location from the search dropdown so we have its coordinates.');
+      }
+      if (!start_date || !end_date) {
+        return showError('timelineError', 'Please enter both a start date and an end date.');
+      }
+      if (end_date < start_date) {
+        return showError('timelineError', 'End date cannot be before start date.');
+      }
+
+      tryCommitPendingPlace();
+    });
+
+    // --- Backend API Calls ---
+    $('saveProfileBtn').addEventListener('click', async () => {
+      showError('timelineError', '');
+      tryCommitPendingPlace();
+
+      const name = $('userName').value.trim();
+      if (!name) return showError('timelineError', 'Please enter your name before saving.');
+      if (!state.places.length) return showError('timelineError', 'Please add at least one place to your timeline.');
+
+      try {
+        const res = await fetch('/api/profiles', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, places: state.places }),
+        });
+        const data = await res.json();
+        if (!res.ok) return showError('timelineError', data.error || 'Could not save timeline.');
+
+        state.mySavedCode = data.code;
+        $('codeA').value = data.code;
+        const fullUrl = `${window.location.origin}/?with=${data.code}`;
+        $('savedCode').textContent = data.code;
+        $('savedLinkText').textContent = fullUrl;
+        $('savedInviteBox').style.display = 'block';
+      } catch {
+        showError('timelineError', 'Could not connect to the server. Make sure npm start is running.');
+      }
+    });
+
+    $('copyLinkBtn').addEventListener('click', async () => {
+      const url = $('savedLinkText').textContent;
+      await navigator.clipboard.writeText(url);
+      $('copyLinkBtn').textContent = 'Copied!';
+      setTimeout(() => ($('copyLinkBtn').textContent = 'Copy link'), 1800);
+    });
+
+    $('findCrossingsBtn').addEventListener('click', async () => {
+      showError('timelineError', '');
+      tryCommitPendingPlace();
+
+      const name = $('userName').value.trim();
+      if (!name) return showError('timelineError', 'Please enter your name first.');
+      if (!state.places.length) return showError('timelineError', 'Please add at least one place to your timeline.');
+
+      try {
+        const res = await fetch('/api/compare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            withCode: state.inviteCode,
+            name,
+            places: state.places,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) return showError('timelineError', data.error || 'Could not compare timelines.');
+        renderResults(data);
+      } catch {
+        showError('timelineError', 'Could not connect to the server.');
+      }
+    });
+
+    $('runCompareBtn').addEventListener('click', async () => {
+      showError('compareError', '');
+      const codeA = $('codeA').value.trim();
+      const codeB = $('codeB').value.trim();
+      if (!codeA || !codeB) return showError('compareError', 'Please enter both codes.');
+
+      try {
+        const res = await fetch(`/api/compare?codeA=${encodeURIComponent(codeA)}&codeB=${encodeURIComponent(codeB)}`);
+        const data = await res.json();
+        if (!res.ok) return showError('compareError', data.error || 'That code was not found. Check it and try again.');
+        renderResults(data);
+      } catch {
+        showError('compareError', 'Could not connect to the server.');
+      }
+    });
+
+    // --- Results, Map & Animated Red Thread ---
+    function renderResults(data) {
+      state.lastResult = data;
+      showView('results');
+
+      $('resultsNames').textContent = `${data.personA.name} & ${data.personB.name}`;
+      $('fateScoreNum').textContent = data.fateScore;
+      $('resultsSubtitle').textContent = data.crossings.length
+        ? `${data.crossings.length} crossing${data.crossings.length > 1 ? 's' : ''} found along your red thread`
+        : 'No crossings found yet';
+
+      if (!data.crossings.length) {
+        $('emptyResults').style.display = 'block';
+        $('resultsContent').style.display = 'none';
+        return;
+      }
+
+      $('emptyResults').style.display = 'none';
+      $('resultsContent').style.display = 'block';
+
+      const tl = $('crossingTimeline');
+      tl.innerHTML = '';
+      data.crossings.forEach((c) => {
+        const sentence = c.daysOverlapped > 0
+          ? `You were both there for ${c.daysOverlapped} day${c.daysOverlapped > 1 ? 's' : ''}`
+          : `You were there ${c.gapDays} day${c.gapDays > 1 ? 's' : ''} apart`;
+
+        const item = document.createElement('div');
+        item.className = 'timeline-item';
+        item.innerHTML = `
+          <div style="font-size:0.82rem; font-weight:600; color:#fda4af;">${c.date} · Score ${c.score}</div>
+          <h3 style="font-size:1.15rem; margin:4px 0; color:#fff;">${c.placeA.label}</h3>
+          <div style="font-weight:500;">${sentence}</div>
+          <div style="font-size:0.86rem; color:var(--text-muted); margin-top:4px;">${formatDistance(c.distanceKm)}</div>
+        `;
+        tl.appendChild(item);
+      });
+
+      setTimeout(() => initMap(data.crossings), 60);
+    }
+
+    function initMap(crossings) {
+      if (!state.map) {
+        state.map = L.map('map');
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+        }).addTo(state.map);
+      }
+
+      state.mapLayers.forEach((l) => state.map.removeLayer(l));
+      state.mapLayers = [];
+
+      const points = [];
+      crossings.forEach((c, idx) => {
+        const mid = [c.midpoint.lat, c.midpoint.lon];
+        points.push(mid);
+
+        const marker = L.circleMarker(mid, {
+          radius: 8,
+          color: '#8f0a21',
+          fillColor: '#ff2e55',
+          fillOpacity: 0.95,
+          weight: 2,
+        })
+          .bindPopup(`<strong>${idx + 1}. ${c.placeA.label}</strong><br/>${c.date} · ${formatDistance(c.distanceKm)}`)
+          .addTo(state.map);
+        state.mapLayers.push(marker);
+
+        if (c.distanceKm >= 0.05) {
+          const link = L.polyline(
+            [
+              [c.placeA.lat, c.placeA.lon],
+              [c.placeB.lat, c.placeB.lon],
+            ],
+            { color: '#e11d48', weight: 2, dashArray: '5 6', opacity: 0.75 }
+          ).addTo(state.map);
+          state.mapLayers.push(link);
+        }
+      });
+
+      if (points.length === 1) {
+        state.map.setView(points[0], 11);
+      } else {
+        state.map.fitBounds(L.latLngBounds(points).pad(0.25));
+      }
+
+      if (points.length >= 2) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced) {
+          const line = L.polyline(points, { color: '#ff2e55', weight: 4 }).addTo(state.map);
+          state.mapLayers.push(line);
+        } else {
+          animateRedThread(points, 2500);
+        }
+      }
+      state.map.invalidateSize();
+    }
+
+    function animateRedThread(points, durationMs) {
+      const line = L.polyline([points[0]], { color: '#ff2e55', weight: 4, opacity: 0.95 }).addTo(state.map);
+      state.mapLayers.push(line);
+
+      const start = performance.now();
+      const totalSegments = points.length - 1;
+
+      function frame(now) {
+        const progress = Math.min((now - start) / durationMs, 1);
+        const scaled = progress * totalSegments;
+        const segIdx = Math.min(Math.floor(scaled), totalSegments - 1);
+        const segT = scaled - segIdx;
+
+        const current = points.slice(0, segIdx + 1);
+        const p1 = points[segIdx];
+        const p2 = points[segIdx + 1];
+        current.push([
+          p1[0] + (p2[0] - p1[0]) * segT,
+          p1[1] + (p2[1] - p1[1]) * segT,
+        ]);
+
+        line.setLatLngs(current);
+        if (progress < 1) requestAnimationFrame(frame);
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    // --- Shareable Card ---
+    function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(' ');
+      let line = '';
+      let currY = y;
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+          ctx.fillText(line.trim(), x, currY);
+          line = words[n] + ' ';
+          currY += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line.trim(), x, currY);
+    }
+
+    function drawShareCard() {
+      const data = state.lastResult;
+      if (!data) return;
+      const canvas = $('shareCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, 0, 900, 500);
+      grad.addColorStop(0, '#161b29');
+      grad.addColorStop(0.55, '#8f0a21');
+      grad.addColorStop(1, '#e11d48');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 900, 500);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 390);
+      ctx.bezierCurveTo(260, 220, 620, 470, 900, 260);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fda4af';
+      ctx.font = '600 20px "Instrument Sans", sans-serif';
+      ctx.fillText('THREADLINE · RED STRING THEORY', 56, 70);
+
+      const top = data.crossings.slice().sort((a, b) => b.score - a.score)[0];
+      const headline = top
+        ? `We were ${formatShortDistance(top.distanceKm)} in ${top.date.slice(0, 4)}`
+        : 'Our red thread is still unfolding';
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '600 46px "Fraunces", Georgia, serif';
+      wrapText(ctx, headline, 56, 175, 788, 56);
+
+      ctx.font = '500 24px "Instrument Sans", sans-serif';
+      ctx.fillStyle = '#fde8ec';
+      ctx.fillText(`${data.personA.name} & ${data.personB.name}`, 56, 295);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 72px "Fraunces", Georgia, serif';
+      ctx.fillText(`${data.fateScore}`, 56, 415);
+      ctx.font = '600 18px "Instrument Sans", sans-serif';
+      ctx.fillText('FATE SCORE', 56, 446);
+    }
+
+    $('openShareBtn').addEventListener('click', () => {
+      drawShareCard();
+      $('shareModal').classList.add('open');
+    });
+
+    $('closeShareBtn').addEventListener('click', () => $('shareModal').classList.remove('open'));
+
+    $('downloadCardBtn').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.download = 'threadline-card.png';
+      a.href = $('shareCanvas').toDataURL('image/png');
+      a.click();
+    });
+
+    $('copyCaptionBtn').addEventListener('click', async () => {
+      const data = state.lastResult;
+      const top = data.crossings.slice().sort((a, b) => b.score - a.score)[0];
+      const text = top
+        ? `We were ${formatShortDistance(top.distanceKm)} in ${top.date.slice(0, 4)}! Fate Score: ${data.fateScore} on Threadline.`
+        : `Checked our Red String Theory Fate Score on Threadline!`;
+      await navigator.clipboard.writeText(text);
+      $('copyCaptionBtn').textContent = 'Copied!';
+      setTimeout(() => ($('copyCaptionBtn').textContent = 'Copy caption'), 1800);
+    });
+
+    // --- Navigation & Mobile Tabs ---
+    $('navHome').addEventListener('click', () => showView('landing'));
+    $('navTimeline').addEventListener('click', () => showView('timeline'));
+    $('navCompare').addEventListener('click', () => showView('compare'));
+    $('startBtn').addEventListener('click', () => showView('timeline'));
+    $('landingCompareBtn').addEventListener('click', () => showView('compare'));
+    $('backToTimelineBtn').addEventListener('click', () => showView('timeline'));
+
+    $('tabMap').addEventListener('click', () => {
+      $('tabMap').classList.add('active');
+      $('tabTimeline').classList.remove('active');
+      $('mapWrap').classList.remove('mobile-hidden');
+      $('timelineWrap').classList.add('mobile-hidden');
+      if (state.map) state.map.invalidateSize();
+    });
+
+    $('tabTimeline').addEventListener('click', () => {
+      $('tabTimeline').classList.add('active');
+      $('tabMap').classList.remove('active');
+      $('timelineWrap').classList.remove('mobile-hidden');
+      $('mapWrap').classList.add('mobile-hidden');
+    });
+
+    // --- Init: Check /?with=CODE ---
+    (async function init() {
+      const params = new URLSearchParams(window.location.search);
+      const withCode = params.get('with');
+      if (withCode) {
+        try {
+          const res = await fetch(`/api/profiles/${encodeURIComponent(withCode)}`);
+          const data = await res.json();
+          if (res.ok) {
+            state.inviteCode = data.code;
+            state.inviteProfile = data;
+            $('inviteBanner').textContent = `Invited by ${data.name} (${data.code})`;
+            $('inviteBanner').style.display = 'inline-block';
+            $('timelineHeading').textContent = `Add your places to compare with ${data.name}`;
+            $('findCrossingsBtn').style.display = 'inline-flex';
+            showView('timeline');
+          }
+        } catch {
+          // Ignore if offline
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
